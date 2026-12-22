@@ -11,6 +11,7 @@ pub mod dat;
 pub mod error;
 pub mod nameless;
 pub mod region_map;
+pub mod rx;
 pub mod sbregion;
 
 pub use archive::{Archive, Entry};

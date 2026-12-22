@@ -13,6 +13,7 @@ Early days. What works now:
 - decode descriptions and rung comments from Comments.Dat (`acd comments`)
 - read Nameless.Dat records (`acd nameless`)
 - read the Region Map that ties rungs to routines, including recovery of a truncated last entry (`acd region-map`)
+- decode the Rx attribute records inside Comps objects, modern and legacy layouts (`acd rx`)
 
 Next: decode Comps records into the project tree (controller, tags, programs, routines, rungs, UDTs, AOIs), then export L5X like `acd`'s `ConvertAcdToL5x`.
 

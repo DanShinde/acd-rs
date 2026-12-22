@@ -11,7 +11,8 @@ const USAGE: &str = "usage:
   acd rungs <file.ACD>             rung text from SbRegion, tag references resolved
   acd comments <file.ACD>          decoded Comments records, tab separated
   acd nameless <file.ACD>          Nameless records: object id, identifier, buffer size
-  acd region-map <file.ACD>        Region Map entries: routine id, unknown, seq, rung id";
+  acd region-map <file.ACD>        Region Map entries: routine id, unknown, seq, rung id
+  acd rx <file.ACD>                each Comps object's Rx header, tag fields and attributes";
 
 /// Keep one record per line: escape backslash, tab, CR and LF.
 fn escape(s: &str) -> String {
@@ -148,6 +149,49 @@ fn run(args: &[String]) -> acd::Result<()> {
             for e in &map.entries {
                 if let Some(id) = e.object_id {
                     println!("{}\t{}\t{}\t{}", e.parent_id, e.unknown, e.seq, id);
+                }
+            }
+        }
+        [cmd, file] if cmd == "rx" => {
+            let a = Archive::open(file)?;
+            let comps = a.file("Comps.Dat")?;
+            let comps = Dat::parse(&comps)?;
+            let objects = acd::comps::objects(&comps)?;
+            let mut ids: Vec<_> = objects.keys().copied().collect();
+            ids.sort_unstable();
+            for id in ids {
+                match acd::rx::Rx::parse(objects[&id].payload) {
+                    Err(_) => println!("{id}\tERR"),
+                    Ok(r) => {
+                        let tag = r.tag.map_or("-".to_string(), |t| {
+                            format!(
+                                "{},{},{},{},{},{},{},{}",
+                                t.dimension_1,
+                                t.dimension_2,
+                                t.dimension_3,
+                                t.data_type,
+                                t.radix,
+                                t.external_access,
+                                t.data_table_instance,
+                                t.cip_data_type
+                            )
+                        });
+                        let attrs: Vec<String> = r
+                            .attributes
+                            .iter()
+                            .map(|x| format!("{:x}:{}", x.id, x.value.len()))
+                            .collect();
+                        println!(
+                            "{id}\t{}\t{}\t{}\t{}\t{}\t{}\t{tag}\t{}",
+                            u8::from(r.legacy),
+                            r.parent_id,
+                            r.unique_tag_identifier,
+                            r.cip_type,
+                            r.comment_id,
+                            r.count_record,
+                            attrs.join(" ")
+                        );
+                    }
                 }
             }
         }
