@@ -44,7 +44,7 @@ fn utf16z(field: &[u8]) -> String {
     String::from_utf16_lossy(&units)
 }
 
-fn get<'a>(raw: &'a [u8], from: usize, to: usize) -> Result<&'a [u8]> {
+fn get(raw: &[u8], from: usize, to: usize) -> Result<&[u8]> {
     raw.get(from..to).ok_or_else(|| {
         Error::Malformed(format!(
             "Comps payload {from}..{to} is outside its record ({})",
