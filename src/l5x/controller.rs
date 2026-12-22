@@ -51,16 +51,16 @@ pub fn data_types(db: &Db, controller: u32) -> Result<(Vec<DataType>, TypeMap)> 
 pub fn controller_tags(
     db: &Db,
     controller: u32,
-    notes: &mut Vec<String>,
+    notes: &mut super::notes::Notes,
 ) -> Result<Vec<super::model::Tag>> {
     let coll = one_child(db, controller, "RxTagCollection")?;
     let mut tags = Vec::new();
     for child in db.children(coll) {
         match super::tags::build_tag(db, child.object_id, notes)? {
-            Err(e) => notes.push(format!(
-                "Tag '{}' could not be read and was left out (object {}: {e})",
-                child.name, child.object_id
-            )),
+            Err(e) => notes.warn(
+                format!("Tag '{}' could not be read and was left out", child.name),
+                &format!("object {}: {e}", child.object_id),
+            ),
             Ok(tag) => {
                 let has_type = tag.data_type.as_deref().is_some_and(|d| !d.is_empty());
                 if (has_type || tag.tag_type == "Alias")
@@ -74,4 +74,49 @@ pub fn controller_tags(
         }
     }
     Ok(tags)
+}
+
+/// Programs, and the schedule id → program name map tasks need.
+pub fn programs(
+    db: &Db,
+    controller: u32,
+    redundancy_enabled: bool,
+    notes: &mut super::notes::Notes,
+) -> Result<(
+    Vec<super::model::Program>,
+    std::collections::HashMap<u32, String>,
+)> {
+    let coll = one_child(db, controller, "RxProgramCollection")?;
+    let mut out = Vec::new();
+    for p in db.children(coll).filter(|c| c.record_type == 256) {
+        out.push(super::programs::build_program(
+            db,
+            p.object_id,
+            redundancy_enabled,
+            notes,
+        )?);
+    }
+    let mut ids = std::collections::HashMap::new();
+    for p in db.children(coll) {
+        ids.insert(
+            super::programs::program_schedule_id(&p.record)?,
+            p.name.clone(),
+        );
+    }
+    Ok((out, ids))
+}
+
+/// Tasks, if the controller has a task collection.
+pub fn tasks(
+    db: &Db,
+    controller: u32,
+    program_ids: &std::collections::HashMap<u32, String>,
+) -> Result<Vec<super::model::Task>> {
+    let Some(coll) = db.children_named(controller, "RxTaskCollection").next() else {
+        return Ok(vec![]);
+    };
+    db.children(coll.object_id)
+        .filter(|c| c.record_type == 256)
+        .map(|t| super::programs::build_task(db, t.object_id, program_ids))
+        .collect()
 }

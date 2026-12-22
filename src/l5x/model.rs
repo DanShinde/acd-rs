@@ -230,3 +230,124 @@ impl Tag {
         base
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Routine {
+    pub name: String,
+    pub kind: String,
+    pub rungs: Vec<String>,
+    pub rung_ids: Vec<u32>,
+    /// Comment per 0-based rung index.
+    pub rung_comments: std::collections::HashMap<usize, String>,
+}
+
+impl Routine {
+    pub fn to_xml(&self) -> String {
+        let mut rll = String::new();
+        if self.kind == "RLL" && !self.rungs.is_empty() {
+            let mut parts = String::new();
+            for (i, text) in self.rungs.iter().enumerate() {
+                let text = text.trim();
+                if text.is_empty() {
+                    continue;
+                }
+                let comment = self
+                    .rung_comments
+                    .get(&i)
+                    .map(|c| format!("<Comment><![CDATA[{c}]]></Comment>"))
+                    .unwrap_or_default();
+                parts.push_str(&format!(
+                    "<Rung Number=\"{i}\" Type=\"N\">{comment}<Text><![CDATA[{text}]]></Text></Rung>"
+                ));
+            }
+            if !parts.is_empty() {
+                rll = format!("<RLLContent>{parts}</RLLContent>");
+            }
+        }
+        format!(
+            "<Routine Name=\"{}\" Type=\"{}\">{rll}</Routine>",
+            super::xml::escape_attr(&self.name),
+            self.kind
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Program {
+    pub name: String,
+    pub test_edits: String,
+    pub main_routine_name: Option<String>,
+    pub fault_routine_name: Option<String>,
+    pub disabled: String,
+    pub synchronize_redundancy_data_after_execution: Option<String>,
+    pub use_as_folder: String,
+    pub tags: Vec<Tag>,
+    pub routines: Vec<Routine>,
+}
+
+impl Program {
+    pub fn to_xml(&self, types: &super::decorated::TypeMap) -> String {
+        El::new("Program")
+            .attr("Name", &self.name)
+            .attr("TestEdits", &self.test_edits)
+            .opt("MainRoutineName", self.main_routine_name.as_deref())
+            .opt("FaultRoutineName", self.fault_routine_name.as_deref())
+            .attr("Disabled", &self.disabled)
+            .opt(
+                "SynchronizeRedundancyDataAfterExecution",
+                self.synchronize_redundancy_data_after_execution.as_deref(),
+            )
+            .attr("UseAsFolder", &self.use_as_folder)
+            .section(
+                "Tags",
+                self.tags
+                    .iter()
+                    .filter(|t| !t.excluded())
+                    .map(|t| t.to_xml(types)),
+            )
+            .section("Routines", self.routines.iter().map(Routine::to_xml))
+            .finish()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Task {
+    pub name: String,
+    pub kind: String,
+    pub rate: Option<String>,
+    pub priority: String,
+    pub watchdog: String,
+    pub disable_update_outputs: String,
+    pub inhibit_task: String,
+    /// (EventTrigger, EnableTimeout) for event tasks.
+    pub event_info: Option<(String, String)>,
+    pub scheduled_programs: Vec<String>,
+}
+
+impl Task {
+    pub fn to_xml(&self) -> String {
+        let mut el = El::new("Task")
+            .attr("Name", &self.name)
+            .attr("Type", &self.kind)
+            .opt("Rate", self.rate.as_deref())
+            .attr("Priority", &self.priority)
+            .attr("Watchdog", &self.watchdog)
+            .attr("DisableUpdateOutputs", &self.disable_update_outputs)
+            .attr("InhibitTask", &self.inhibit_task);
+        if let Some((trigger, timeout)) = &self.event_info {
+            el = el.child(
+                &El::new("EventInfo")
+                    .attr("EventTrigger", trigger)
+                    .attr("EnableTimeout", timeout)
+                    .finish(),
+            );
+        }
+        el.section(
+            "ScheduledPrograms",
+            self.scheduled_programs
+                .iter()
+                .map(|p| El::new("ScheduledProgram").attr("Name", p).finish()),
+        )
+        .finish()
+    }
+}

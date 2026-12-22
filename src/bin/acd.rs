@@ -201,7 +201,7 @@ fn run(args: &[String]) -> acd::Result<()> {
             let ctl = acd::l5x::controller::controller_id(&db)?;
             if part == "tags" {
                 let (_, types) = acd::l5x::controller::data_types(&db, ctl)?;
-                let mut notes = Vec::new();
+                let mut notes = acd::l5x::notes::Notes::default();
                 let tags = acd::l5x::controller::controller_tags(&db, ctl, &mut notes)?;
                 let inner: String = tags
                     .iter()
@@ -212,6 +212,30 @@ fn run(args: &[String]) -> acd::Result<()> {
                     println!("<Tags/>");
                 } else {
                     println!("<Tags>{inner}</Tags>");
+                }
+            }
+            if part == "programs" || part == "tasks" {
+                let (_, types) = acd::l5x::controller::data_types(&db, ctl)?;
+                let mut notes = acd::l5x::notes::Notes::default();
+                let redundant = std::env::var_os("ACD_REDUNDANT").is_some();
+                let (progs, ids) = acd::l5x::controller::programs(&db, ctl, redundant, &mut notes)?;
+                let inner: String = if part == "programs" {
+                    progs.iter().map(|p| p.to_xml(&types)).collect()
+                } else {
+                    acd::l5x::controller::tasks(&db, ctl, &ids)?
+                        .iter()
+                        .map(|t| t.to_xml())
+                        .collect()
+                };
+                let tag = if part == "programs" {
+                    "Programs"
+                } else {
+                    "Tasks"
+                };
+                if inner.is_empty() {
+                    println!("<{tag}/>");
+                } else {
+                    println!("<{tag}>{inner}</{tag}>");
                 }
             }
             if part == "datatypes" {

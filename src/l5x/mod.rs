@@ -4,6 +4,8 @@ pub mod controller;
 pub mod datatypes;
 pub mod decorated;
 pub mod model;
+pub mod notes;
+pub mod programs;
 pub mod tags;
 pub mod xml;
 

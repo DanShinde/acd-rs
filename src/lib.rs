@@ -15,6 +15,8 @@ pub mod nameless;
 pub mod region_map;
 pub mod rx;
 pub mod sbregion;
+#[cfg(test)]
+mod testutil;
 
 pub use archive::{Archive, Entry};
 pub use dat::Dat;
