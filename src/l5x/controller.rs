@@ -120,3 +120,25 @@ pub fn tasks(
         .map(|t| super::programs::build_task(db, t.object_id, program_ids))
         .collect()
 }
+
+/// Add-On Instruction definitions (none before v16).
+pub fn aois(
+    db: &Db,
+    controller: u32,
+    notes: &mut super::notes::Notes,
+) -> Result<Vec<super::model::Aoi>> {
+    let colls: Vec<_> = db
+        .children_named(controller, "RxUDIDefinitionCollection")
+        .collect();
+    match colls[..] {
+        [] => Ok(vec![]),
+        [c] => db
+            .children(c.object_id)
+            .filter(|a| a.record_type == 256)
+            .map(|a| super::aoi::build_aoi(db, a.object_id, notes))
+            .collect(),
+        _ => Err(Error::Malformed(
+            "contains more than one AOI collection".into(),
+        )),
+    }
+}

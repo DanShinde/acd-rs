@@ -351,3 +351,133 @@ impl Task {
         .finish()
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Parameter {
+    pub name: String,
+    pub tag_type: String,
+    pub data_type: String,
+    pub usage: String,
+    pub radix: Option<String>,
+    pub required: String,
+    pub visible: String,
+    pub external_access: Option<String>,
+    pub constant: Option<String>,
+    pub dimensions: Option<String>,
+    pub description: Option<String>,
+}
+
+impl Parameter {
+    pub fn excluded(&self) -> bool {
+        !identifier_start(&self.name)
+    }
+
+    pub fn to_xml(&self) -> String {
+        El::new("Parameter")
+            .attr("Name", &self.name)
+            .attr("TagType", &self.tag_type)
+            .attr("DataType", &self.data_type)
+            .attr("Usage", &self.usage)
+            .opt("Radix", self.radix.as_deref())
+            .attr("Required", &self.required)
+            .attr("Visible", &self.visible)
+            .opt("ExternalAccess", self.external_access.as_deref())
+            .opt("Constant", self.constant.as_deref())
+            .opt("Dimensions", self.dimensions.as_deref())
+            .finish_with_description(self.description.as_deref())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalTag {
+    pub name: String,
+    pub data_type: String,
+    pub dimensions: Option<String>,
+    pub radix: Option<String>,
+    pub external_access: String,
+    pub description: Option<String>,
+}
+
+impl LocalTag {
+    pub fn excluded(&self) -> bool {
+        let n = &self.name;
+        !identifier_start(n) || n.contains(':') || n.starts_with("__l0") || n.starts_with("__CLONE")
+    }
+
+    pub fn to_xml(&self) -> String {
+        El::new("LocalTag")
+            .attr("Name", &self.name)
+            .attr("DataType", &self.data_type)
+            .opt("Dimensions", self.dimensions.as_deref())
+            .opt("Radix", self.radix.as_deref())
+            .attr("ExternalAccess", &self.external_access)
+            .finish_with_description(self.description.as_deref())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Aoi {
+    pub name: String,
+    pub revision: String,
+    pub revision_extension: Option<String>,
+    pub vendor: Option<String>,
+    pub execute_prescan: String,
+    pub execute_postscan: String,
+    pub execute_enable_in_false: String,
+    pub created_date: String,
+    pub created_by: String,
+    pub edited_date: String,
+    pub edited_by: String,
+    pub software_revision: String,
+    pub parameters: Vec<Parameter>,
+    pub local_tags: Vec<LocalTag>,
+    pub routines: Vec<Routine>,
+    pub description: Option<String>,
+    pub revision_note: String,
+}
+
+impl Aoi {
+    pub fn to_xml(&self) -> String {
+        let base = El::new("AddOnInstructionDefinition")
+            .attr("Name", &self.name)
+            .attr("Revision", &self.revision)
+            .opt("RevisionExtension", self.revision_extension.as_deref())
+            .opt("Vendor", self.vendor.as_deref())
+            .attr("ExecutePrescan", &self.execute_prescan)
+            .attr("ExecutePostscan", &self.execute_postscan)
+            .attr("ExecuteEnableInFalse", &self.execute_enable_in_false)
+            .attr("CreatedDate", &self.created_date)
+            .attr("CreatedBy", &self.created_by)
+            .attr("EditedDate", &self.edited_date)
+            .attr("EditedBy", &self.edited_by)
+            .attr("SoftwareRevision", &self.software_revision)
+            .section(
+                "Parameters",
+                self.parameters
+                    .iter()
+                    .filter(|p| !p.excluded())
+                    .map(Parameter::to_xml),
+            )
+            .section(
+                "LocalTags",
+                self.local_tags
+                    .iter()
+                    .filter(|t| !t.excluded())
+                    .map(LocalTag::to_xml),
+            )
+            .section("Routines", self.routines.iter().map(Routine::to_xml))
+            .finish();
+        let mut inject = String::new();
+        if let Some(d) = self.description.as_deref().filter(|d| !d.is_empty()) {
+            inject.push_str(&format!("<Description>\n<![CDATA[{d}]]>\n</Description>"));
+        }
+        if !self.revision_note.is_empty() {
+            inject.push_str(&format!(
+                "<RevisionNote>\n<![CDATA[{}]]>\n</RevisionNote>",
+                self.revision_note
+            ));
+        }
+        let idx = base.find('>').map_or(base.len(), |i| i + 1);
+        format!("{}{inject}{}", &base[..idx], &base[idx..])
+    }
+}

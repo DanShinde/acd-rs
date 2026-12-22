@@ -1,5 +1,6 @@
 //! L5X export, ported from hutcheb/acd's `acd/l5x` package.
 
+pub mod aoi;
 pub mod controller;
 pub mod datatypes;
 pub mod decorated;

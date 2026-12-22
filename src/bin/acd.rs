@@ -238,6 +238,18 @@ fn run(args: &[String]) -> acd::Result<()> {
                     println!("<{tag}>{inner}</{tag}>");
                 }
             }
+            if part == "aois" {
+                let mut notes = acd::l5x::notes::Notes::default();
+                let inner: String = acd::l5x::controller::aois(&db, ctl, &mut notes)?
+                    .iter()
+                    .map(|a| a.to_xml())
+                    .collect();
+                if inner.is_empty() {
+                    println!("<AddOnInstructionDefinitions/>");
+                } else {
+                    println!("<AddOnInstructionDefinitions>{inner}</AddOnInstructionDefinitions>");
+                }
+            }
             if part == "datatypes" {
                 let (dts, _) = acd::l5x::controller::data_types(&db, ctl)?;
                 let inner: String = dts
