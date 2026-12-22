@@ -195,6 +195,24 @@ fn run(args: &[String]) -> acd::Result<()> {
                 }
             }
         }
+        [cmd, file, part] if cmd == "l5x-part" => {
+            let a = Archive::open(file)?;
+            let db = acd::db::Db::load(&a)?;
+            let ctl = acd::l5x::controller::controller_id(&db)?;
+            if part == "datatypes" {
+                let (dts, _) = acd::l5x::controller::data_types(&db, ctl)?;
+                let inner: String = dts
+                    .iter()
+                    .filter(|d| !d.excluded())
+                    .map(|d| d.to_xml())
+                    .collect();
+                if inner.is_empty() {
+                    println!("<DataTypes/>");
+                } else {
+                    println!("<DataTypes>{inner}</DataTypes>");
+                }
+            }
+        }
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);

@@ -93,6 +93,21 @@ impl<'a> Rx<'a> {
         self.attributes.iter().find(|a| a.id == id).map(|a| a.value)
     }
 
+    /// The value of the last attribute with this id: what hutcheb/acd sees
+    /// after collecting the attributes into a dict.
+    pub fn attr(&self, id: u32) -> Option<&'a [u8]> {
+        self.attributes
+            .iter()
+            .rev()
+            .find(|a| a.id == id)
+            .map(|a| a.value)
+    }
+
+    /// The key Comments rows use to point at this object.
+    pub fn comment_key(&self) -> u32 {
+        (self.comment_id as u32) * 0x10000 + self.cip_type as u32
+    }
+
     fn parse_modern(raw: &'a [u8]) -> Result<Self> {
         let main = raw.get(14..74).ok_or_else(short)?;
         let cip_type = u16_at(raw, 10).ok_or_else(short)?;
