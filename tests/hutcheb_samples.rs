@@ -77,3 +77,31 @@ fn every_sample_lists_its_databases() {
         }
     }
 }
+
+/// Distinct Comps objects, as hutcheb/acd's `CompsRecord.parse` plus its
+/// keep-the-largest dedupe gives them.
+const OBJECTS: &[(&str, usize)] = &[
+    ("ACDTestsEmptyRedundant.ACD", 12853),
+    ("ACDTestsFilledRedundant.ACD", 12938),
+    ("ACDTestsNonRedundant.ACD", 12941),
+    ("ACDTestsWithAOI.ACD", 12969),
+    ("CuteLogix.ACD", 7074),
+    ("ProjectTemplate.ACD", 7200),
+    ("Test_IO.ACD", 12885),
+];
+
+#[test]
+fn comps_objects_match_the_python_reader() {
+    for (file, want) in OBJECTS {
+        let Some(path) = sample(file) else { continue };
+        let archive = Archive::open(&path).unwrap();
+        let bytes = archive.file("Comps.Dat").unwrap();
+        let dat = Dat::parse(&bytes).unwrap();
+        let objects = acd::comps::objects(&dat).unwrap();
+        assert_eq!(objects.len(), *want, "{file}");
+        assert!(
+            objects.values().all(|c| c.object_id != 0xFFFF_FFFF),
+            "{file}"
+        );
+    }
+}

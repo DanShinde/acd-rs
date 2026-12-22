@@ -6,7 +6,8 @@ use acd::{Archive, Dat};
 const USAGE: &str = "usage:
   acd list <file.ACD>              list the files inside the archive
   acd extract <file.ACD> <dir>     write every file, gunzipped, into <dir>
-  acd records <file.ACD>           count the records in each .Dat database";
+  acd records <file.ACD>           count the records in each .Dat database
+  acd comps <file.ACD>             one line per Comps object: id, parent, seq, type, payload size, name";
 
 fn run(args: &[String]) -> acd::Result<()> {
     match args {
@@ -38,6 +39,26 @@ fn run(args: &[String]) -> acd::Result<()> {
                     Ok(d) => println!("{:<16} {:>7} records", e.name, d.records.len()),
                     Err(err) => println!("{:<16} not a record database ({err})", e.name),
                 }
+            }
+        }
+        [cmd, file] if cmd == "comps" => {
+            let a = Archive::open(file)?;
+            let bytes = a.file("Comps.Dat")?;
+            let dat = Dat::parse(&bytes)?;
+            let objects = acd::comps::objects(&dat)?;
+            let mut ids: Vec<_> = objects.keys().copied().collect();
+            ids.sort_unstable();
+            for id in ids {
+                let c = &objects[&id];
+                println!(
+                    "{}\t{}\t{}\t{}\t{}\t{}",
+                    c.object_id,
+                    c.parent_id,
+                    c.seq_number,
+                    c.record_type,
+                    c.payload.len(),
+                    c.name
+                );
             }
         }
         _ => {
