@@ -117,6 +117,21 @@ impl Db {
         Ok(db)
     }
 
+    /// A database holding only these Comps objects, for tests and tools.
+    pub fn from_objects(objects: Vec<Obj>) -> Self {
+        let mut db = Db::default();
+        for o in objects {
+            db.by_id.insert(o.object_id, db.comps.len());
+            db.by_parent
+                .entry(o.parent_id)
+                .or_default()
+                .push(db.comps.len());
+            db.names.insert(o.object_id, o.name.clone());
+            db.comps.push(o);
+        }
+        db
+    }
+
     /// The object with this id.
     pub fn get(&self, object_id: u32) -> Option<&Obj> {
         self.by_id.get(&object_id).map(|&i| &self.comps[i])

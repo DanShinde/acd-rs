@@ -199,6 +199,21 @@ fn run(args: &[String]) -> acd::Result<()> {
             let a = Archive::open(file)?;
             let db = acd::db::Db::load(&a)?;
             let ctl = acd::l5x::controller::controller_id(&db)?;
+            if part == "tags" {
+                let (_, types) = acd::l5x::controller::data_types(&db, ctl)?;
+                let mut notes = Vec::new();
+                let tags = acd::l5x::controller::controller_tags(&db, ctl, &mut notes)?;
+                let inner: String = tags
+                    .iter()
+                    .filter(|t| !t.excluded())
+                    .map(|t| t.to_xml(&types))
+                    .collect();
+                if inner.is_empty() {
+                    println!("<Tags/>");
+                } else {
+                    println!("<Tags>{inner}</Tags>");
+                }
+            }
             if part == "datatypes" {
                 let (dts, _) = acd::l5x::controller::data_types(&db, ctl)?;
                 let inner: String = dts

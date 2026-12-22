@@ -4,6 +4,7 @@ pub mod controller;
 pub mod datatypes;
 pub mod decorated;
 pub mod model;
+pub mod tags;
 pub mod xml;
 
 /// Python's `radix_enum`.

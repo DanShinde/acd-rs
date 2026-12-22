@@ -46,3 +46,32 @@ pub fn data_types(db: &Db, controller: u32) -> Result<(Vec<DataType>, TypeMap)> 
     }
     Ok((user, all))
 }
+
+/// Controller-scoped tags. A tag that can't be read is left out with a note.
+pub fn controller_tags(
+    db: &Db,
+    controller: u32,
+    notes: &mut Vec<String>,
+) -> Result<Vec<super::model::Tag>> {
+    let coll = one_child(db, controller, "RxTagCollection")?;
+    let mut tags = Vec::new();
+    for child in db.children(coll) {
+        match super::tags::build_tag(db, child.object_id, notes)? {
+            Err(e) => notes.push(format!(
+                "Tag '{}' could not be read and was left out (object {}: {e})",
+                child.name, child.object_id
+            )),
+            Ok(tag) => {
+                let has_type = tag.data_type.as_deref().is_some_and(|d| !d.is_empty());
+                if (has_type || tag.tag_type == "Alias")
+                    && !tag.name.starts_with('$')
+                    && !tag.name.contains(':')
+                    && !tag.name.starts_with("__")
+                {
+                    tags.push(tag);
+                }
+            }
+        }
+    }
+    Ok(tags)
+}
