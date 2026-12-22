@@ -10,6 +10,7 @@ Early days. What works now:
 - read the `.Dat` record databases (Comps, SbRegion, Comments, Nameless, UndoFrames)
 - decode the Comps object tree: id, parent, name, sequence, record type, payload (`acd comps`)
 - read rung text from SbRegion with tag references resolved (`acd rungs`)
+- decode descriptions and rung comments from Comments.Dat (`acd comments`)
 
 Next: decode Comps records into the project tree (controller, tags, programs, routines, rungs, UDTs, AOIs), then export L5X like `acd`'s `ConvertAcdToL5x`.
 

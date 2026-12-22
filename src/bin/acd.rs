@@ -8,7 +8,16 @@ const USAGE: &str = "usage:
   acd extract <file.ACD> <dir>     write every file, gunzipped, into <dir>
   acd records <file.ACD>           count the records in each .Dat database
   acd comps <file.ACD>             one line per Comps object: id, parent, seq, type, payload size, name
-  acd rungs <file.ACD>             rung text from SbRegion, tag references resolved";
+  acd rungs <file.ACD>             rung text from SbRegion, tag references resolved
+  acd comments <file.ACD>          decoded Comments records, tab separated";
+
+/// Keep one record per line: escape backslash, tab, CR and LF.
+fn escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('\t', "\\t")
+        .replace('\r', "\\r")
+        .replace('\n', "\\n")
+}
 
 fn run(args: &[String]) -> acd::Result<()> {
     match args {
@@ -74,6 +83,26 @@ fn run(args: &[String]) -> acd::Result<()> {
             for record in &Dat::parse(&sb)?.records {
                 if let Some(r) = acd::sbregion::Rung::parse(record, &names)? {
                     println!("{}\t{}", r.object_id, r.text);
+                }
+            }
+        }
+        [cmd, file] if cmd == "comments" => {
+            let a = Archive::open(file)?;
+            let bytes = a.file("Comments.Dat")?;
+            for record in &Dat::parse(&bytes)?.records {
+                if let Some(c) = acd::comments::Comment::parse(record) {
+                    println!(
+                        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                        c.seq_number,
+                        c.sub_record_length,
+                        c.object_id,
+                        escape(&c.text),
+                        c.record_type,
+                        c.parent,
+                        escape(&c.tag_reference),
+                        c.rung_content,
+                        c.member_ref
+                    );
                 }
             }
         }

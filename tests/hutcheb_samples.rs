@@ -141,3 +141,25 @@ fn rung_text_matches_the_python_reader() {
         }
     }
 }
+
+#[test]
+fn comments_match_the_python_reader() {
+    let counts = [
+        ("ACDTestsEmptyRedundant.ACD", 1649),
+        ("ACDTestsWithAOI.ACD", 1675),
+        ("CuteLogix.ACD", 335),
+        ("ProjectTemplate.ACD", 403),
+    ];
+    for (file, want) in counts {
+        let Some(path) = sample(file) else { continue };
+        let archive = Archive::open(&path).unwrap();
+        let bytes = archive.file("Comments.Dat").unwrap();
+        let n = Dat::parse(&bytes)
+            .unwrap()
+            .records
+            .iter()
+            .filter_map(acd::comments::Comment::parse)
+            .count();
+        assert_eq!(n, want, "{file}");
+    }
+}

@@ -5,6 +5,7 @@
 //! specs; see `NOTICE`.
 
 pub mod archive;
+pub mod comments;
 pub mod comps;
 pub mod dat;
 pub mod error;
