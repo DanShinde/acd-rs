@@ -7,7 +7,8 @@ const USAGE: &str = "usage:
   acd list <file.ACD>              list the files inside the archive
   acd extract <file.ACD> <dir>     write every file, gunzipped, into <dir>
   acd records <file.ACD>           count the records in each .Dat database
-  acd comps <file.ACD>             one line per Comps object: id, parent, seq, type, payload size, name";
+  acd comps <file.ACD>             one line per Comps object: id, parent, seq, type, payload size, name
+  acd rungs <file.ACD>             rung text from SbRegion, tag references resolved";
 
 fn run(args: &[String]) -> acd::Result<()> {
     match args {
@@ -59,6 +60,21 @@ fn run(args: &[String]) -> acd::Result<()> {
                     c.payload.len(),
                     c.name
                 );
+            }
+        }
+        [cmd, file] if cmd == "rungs" => {
+            let a = Archive::open(file)?;
+            let comps = a.file("Comps.Dat")?;
+            let comps = Dat::parse(&comps)?;
+            let names: std::collections::HashMap<u32, String> = acd::comps::objects(&comps)?
+                .into_iter()
+                .map(|(id, c)| (id, c.name))
+                .collect();
+            let sb = a.file("SbRegion.Dat")?;
+            for record in &Dat::parse(&sb)?.records {
+                if let Some(r) = acd::sbregion::Rung::parse(record, &names)? {
+                    println!("{}\t{}", r.object_id, r.text);
+                }
             }
         }
         _ => {

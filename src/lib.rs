@@ -8,6 +8,7 @@ pub mod archive;
 pub mod comps;
 pub mod dat;
 pub mod error;
+pub mod sbregion;
 
 pub use archive::{Archive, Entry};
 pub use dat::Dat;

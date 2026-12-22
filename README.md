@@ -9,6 +9,7 @@ Early days. What works now:
 - open the ACD archive and list or extract the files inside it (gunzipped)
 - read the `.Dat` record databases (Comps, SbRegion, Comments, Nameless, UndoFrames)
 - decode the Comps object tree: id, parent, name, sequence, record type, payload (`acd comps`)
+- read rung text from SbRegion with tag references resolved (`acd rungs`)
 
 Next: decode Comps records into the project tree (controller, tags, programs, routines, rungs, UDTs, AOIs), then export L5X like `acd`'s `ConvertAcdToL5x`.
 

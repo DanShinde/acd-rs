@@ -105,3 +105,39 @@ fn comps_objects_match_the_python_reader() {
         );
     }
 }
+
+#[test]
+fn rung_text_matches_the_python_reader() {
+    // Rung counts and the first rung of CuteLogix, as hutcheb/acd gives them.
+    let counts = [
+        ("ACDTestsWithAOI.ACD", 10),
+        ("ACDTestsFilledRedundant.ACD", 9),
+        ("CuteLogix.ACD", 133),
+    ];
+    for (file, want) in counts {
+        let Some(path) = sample(file) else { continue };
+        let archive = Archive::open(&path).unwrap();
+        let comps = archive.file("Comps.Dat").unwrap();
+        let comps = Dat::parse(&comps).unwrap();
+        let names: std::collections::HashMap<u32, String> = acd::comps::objects(&comps)
+            .unwrap()
+            .into_iter()
+            .map(|(id, c)| (id, c.name))
+            .collect();
+        let sb = archive.file("SbRegion.Dat").unwrap();
+        let rungs: Vec<_> = Dat::parse(&sb)
+            .unwrap()
+            .records
+            .iter()
+            .filter_map(|r| acd::sbregion::Rung::parse(r, &names).unwrap())
+            .collect();
+        assert_eq!(rungs.len(), want, "{file}");
+        if file == "CuteLogix.ACD" {
+            assert_eq!(rungs[0].object_id, 199940744);
+            assert_eq!(
+                rungs[0].text,
+                "[XIC(Branching[0].0) ,XIC(Branching[0].1) ]OTE(Branching[0].2);"
+            );
+        }
+    }
+}
