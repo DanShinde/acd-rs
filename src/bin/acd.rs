@@ -9,7 +9,9 @@ const USAGE: &str = "usage:
   acd records <file.ACD>           count the records in each .Dat database
   acd comps <file.ACD>             one line per Comps object: id, parent, seq, type, payload size, name
   acd rungs <file.ACD>             rung text from SbRegion, tag references resolved
-  acd comments <file.ACD>          decoded Comments records, tab separated";
+  acd comments <file.ACD>          decoded Comments records, tab separated
+  acd nameless <file.ACD>          Nameless records: object id, identifier, buffer size
+  acd region-map <file.ACD>        Region Map entries: routine id, unknown, seq, rung id";
 
 /// Keep one record per line: escape backslash, tab, CR and LF.
 fn escape(s: &str) -> String {
@@ -103,6 +105,49 @@ fn run(args: &[String]) -> acd::Result<()> {
                         c.rung_content,
                         c.member_ref
                     );
+                }
+            }
+        }
+        [cmd, file] if cmd == "nameless" => {
+            let a = Archive::open(file)?;
+            let bytes = a.file("Nameless.Dat")?;
+            for record in &Dat::parse(&bytes)?.records {
+                if let Some(n) = acd::nameless::Nameless::parse(record) {
+                    println!("{}\t{}\t{}", n.object_id, n.identifier, n.buffer.len());
+                }
+            }
+        }
+        [cmd, file] if cmd == "region-map" => {
+            let a = Archive::open(file)?;
+            let comps = a.file("Comps.Dat")?;
+            let comps = Dat::parse(&comps)?;
+            let objects = acd::comps::objects(&comps)?;
+            let names: std::collections::HashMap<u32, String> = objects
+                .iter()
+                .map(|(id, c)| (*id, c.name.clone()))
+                .collect();
+            let sb = a.file("SbRegion.Dat")?;
+            let mut order = Vec::new();
+            for record in &Dat::parse(&sb)?.records {
+                if let Some(r) = acd::sbregion::Rung::parse(record, &names)? {
+                    order.push(r.object_id);
+                }
+            }
+            let known = order.iter().copied().collect();
+            let Some(rm) = objects
+                .values()
+                .find(|c| c.parent_id == 0 && c.name == "Region Map")
+            else {
+                return Ok(());
+            };
+            let mut map = acd::region_map::parse(rm.payload, &known)?;
+            acd::region_map::repair_gaps(&mut map, &order, &names);
+            for w in &map.warnings {
+                eprintln!("warning: {w}");
+            }
+            for e in &map.entries {
+                if let Some(id) = e.object_id {
+                    println!("{}\t{}\t{}\t{}", e.parent_id, e.unknown, e.seq, id);
                 }
             }
         }

@@ -11,6 +11,8 @@ Early days. What works now:
 - decode the Comps object tree: id, parent, name, sequence, record type, payload (`acd comps`)
 - read rung text from SbRegion with tag references resolved (`acd rungs`)
 - decode descriptions and rung comments from Comments.Dat (`acd comments`)
+- read Nameless.Dat records (`acd nameless`)
+- read the Region Map that ties rungs to routines, including recovery of a truncated last entry (`acd region-map`)
 
 Next: decode Comps records into the project tree (controller, tags, programs, routines, rungs, UDTs, AOIs), then export L5X like `acd`'s `ConvertAcdToL5x`.
 

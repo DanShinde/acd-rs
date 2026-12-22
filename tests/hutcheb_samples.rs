@@ -163,3 +163,52 @@ fn comments_match_the_python_reader() {
         assert_eq!(n, want, "{file}");
     }
 }
+
+#[test]
+fn region_map_and_nameless_match_the_python_reader() {
+    // (file, Region Map entries, Nameless records)
+    let counts = [
+        ("ACDTestsEmptyRedundant.ACD", 0, 15),
+        ("ACDTestsWithAOI.ACD", 19, 218),
+        ("CuteLogix.ACD", 132, 186),
+        ("ProjectTemplate.ACD", 0, 6),
+    ];
+    for (file, want_map, want_nameless) in counts {
+        let Some(path) = sample(file) else { continue };
+        let archive = Archive::open(&path).unwrap();
+        let nameless = archive.file("Nameless.Dat").unwrap();
+        let n = Dat::parse(&nameless)
+            .unwrap()
+            .records
+            .iter()
+            .filter_map(acd::nameless::Nameless::parse)
+            .count();
+        assert_eq!(n, want_nameless, "{file} nameless");
+
+        let comps = archive.file("Comps.Dat").unwrap();
+        let comps = Dat::parse(&comps).unwrap();
+        let objects = acd::comps::objects(&comps).unwrap();
+        let names = objects.iter().map(|(k, v)| (*k, v.name.clone())).collect();
+        let sb = archive.file("SbRegion.Dat").unwrap();
+        let order: Vec<u32> = Dat::parse(&sb)
+            .unwrap()
+            .records
+            .iter()
+            .filter_map(|r| acd::sbregion::Rung::parse(r, &names).unwrap())
+            .map(|r| r.object_id)
+            .collect();
+        let entries = match objects
+            .values()
+            .find(|c| c.parent_id == 0 && c.name == "Region Map")
+        {
+            Some(rm) => {
+                let mut map =
+                    acd::region_map::parse(rm.payload, &order.iter().copied().collect()).unwrap();
+                acd::region_map::repair_gaps(&mut map, &order, &names);
+                map.entries.len()
+            }
+            None => 0,
+        };
+        assert_eq!(entries, want_map, "{file} region map");
+    }
+}
