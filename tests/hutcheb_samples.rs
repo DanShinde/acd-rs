@@ -212,3 +212,29 @@ fn region_map_and_nameless_match_the_python_reader() {
         assert_eq!(entries, want_map, "{file} region map");
     }
 }
+
+#[test]
+fn l5x_export_has_the_python_exporters_content() {
+    // (file, <Rung, <Tag , <Routine , <Module )
+    let counts = [
+        ("CuteLogix.ACD", 132, 80, 29, 1),
+        ("ACDTestsWithAOI.ACD", 4, 35, 5, 2),
+    ];
+    for (file, rungs, tags, routines, modules) in counts {
+        let Some(path) = sample(file) else { continue };
+        let archive = Archive::open(&path).unwrap();
+        let xml = acd::l5x::project::to_l5x(&archive, "X").unwrap();
+        assert!(xml.starts_with(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<RSLogix5000Content "
+        ));
+        assert!(xml.ends_with("</Controller></RSLogix5000Content>"));
+        assert_eq!(xml.matches("<Rung ").count(), rungs, "{file} rungs");
+        assert_eq!(xml.matches("<Tag ").count(), tags, "{file} tags");
+        assert_eq!(
+            xml.matches("<Routine ").count(),
+            routines,
+            "{file} routines"
+        );
+        assert_eq!(xml.matches("<Module ").count(), modules, "{file} modules");
+    }
+}

@@ -16,6 +16,7 @@ name = "acd"
 [dependencies]
 flate2 = "1"
 thiserror = "2"
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 
 [[bin]]
 name = "acd"

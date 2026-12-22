@@ -12,7 +12,8 @@ const USAGE: &str = "usage:
   acd comments <file.ACD>          decoded Comments records, tab separated
   acd nameless <file.ACD>          Nameless records: object id, identifier, buffer size
   acd region-map <file.ACD>        Region Map entries: routine id, unknown, seq, rung id
-  acd rx <file.ACD>                each Comps object's Rx header, tag fields and attributes";
+  acd rx <file.ACD>                each Comps object's Rx header, tag fields and attributes
+  acd l5x <file.ACD> <out.L5X>     convert the project to L5X (\"-\" writes to stdout)";
 
 /// Keep one record per line: escape backslash, tab, CR and LF.
 fn escape(s: &str) -> String {
@@ -195,73 +196,19 @@ fn run(args: &[String]) -> acd::Result<()> {
                 }
             }
         }
-        [cmd, file, part] if cmd == "l5x-part" => {
+        [cmd, file, out] if cmd == "l5x" => {
             let a = Archive::open(file)?;
-            let db = acd::db::Db::load(&a)?;
-            let ctl = acd::l5x::controller::controller_id(&db)?;
-            if part == "tags" {
-                let (_, types) = acd::l5x::controller::data_types(&db, ctl)?;
-                let mut notes = acd::l5x::notes::Notes::default();
-                let tags = acd::l5x::controller::controller_tags(&db, ctl, &mut notes)?;
-                let inner: String = tags
-                    .iter()
-                    .filter(|t| !t.excluded())
-                    .map(|t| t.to_xml(&types))
-                    .collect();
-                if inner.is_empty() {
-                    println!("<Tags/>");
-                } else {
-                    println!("<Tags>{inner}</Tags>");
-                }
-            }
-            if part == "programs" || part == "tasks" {
-                let (_, types) = acd::l5x::controller::data_types(&db, ctl)?;
-                let mut notes = acd::l5x::notes::Notes::default();
-                let redundant = std::env::var_os("ACD_REDUNDANT").is_some();
-                let (progs, ids) = acd::l5x::controller::programs(&db, ctl, redundant, &mut notes)?;
-                let inner: String = if part == "programs" {
-                    progs.iter().map(|p| p.to_xml(&types)).collect()
-                } else {
-                    acd::l5x::controller::tasks(&db, ctl, &ids)?
-                        .iter()
-                        .map(|t| t.to_xml())
-                        .collect()
-                };
-                let tag = if part == "programs" {
-                    "Programs"
-                } else {
-                    "Tasks"
-                };
-                if inner.is_empty() {
-                    println!("<{tag}/>");
-                } else {
-                    println!("<{tag}>{inner}</{tag}>");
-                }
-            }
-            if part == "aois" {
-                let mut notes = acd::l5x::notes::Notes::default();
-                let inner: String = acd::l5x::controller::aois(&db, ctl, &mut notes)?
-                    .iter()
-                    .map(|a| a.to_xml())
-                    .collect();
-                if inner.is_empty() {
-                    println!("<AddOnInstructionDefinitions/>");
-                } else {
-                    println!("<AddOnInstructionDefinitions>{inner}</AddOnInstructionDefinitions>");
-                }
-            }
-            if part == "datatypes" {
-                let (dts, _) = acd::l5x::controller::data_types(&db, ctl)?;
-                let inner: String = dts
-                    .iter()
-                    .filter(|d| !d.excluded())
-                    .map(|d| d.to_xml())
-                    .collect();
-                if inner.is_empty() {
-                    println!("<DataTypes/>");
-                } else {
-                    println!("<DataTypes>{inner}</DataTypes>");
-                }
+            let date = std::env::var("ACD_EXPORT_DATE").unwrap_or_else(|_| {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs() as i64);
+                acd::l5x::project::ctime(now)
+            });
+            let xml = acd::l5x::project::to_l5x(&a, &date)?;
+            if out == "-" {
+                print!("{xml}");
+            } else {
+                std::fs::write(out, xml)?;
             }
         }
         _ => {
