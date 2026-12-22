@@ -1,0 +1,22 @@
+[package]
+name = "acd-rs"
+version = "0.1.0-dev"
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"
+description = "Read Rockwell Studio 5000 / RSLogix 5000 .ACD project files. A Rust port of hutcheb/acd."
+repository = "https://github.com/DanShinde/acd-rs"
+readme = "README.md"
+keywords = ["plc", "rockwell", "logix", "acd", "l5x"]
+categories = ["parser-implementations", "command-line-utilities"]
+
+[lib]
+name = "acd"
+
+[dependencies]
+flate2 = "1"
+thiserror = "2"
+
+[[bin]]
+name = "acd"
+path = "src/bin/acd.rs"

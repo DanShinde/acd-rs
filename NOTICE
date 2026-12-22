@@ -1,0 +1,7 @@
+acd-rs
+Copyright 2026 Dan Shinde
+
+This project is a Rust port of acd (https://github.com/hutcheb/acd),
+Copyright Ben Hutcheson, licensed under the Apache License, Version 2.0.
+The ACD archive layout, the .Dat record layout and the record formats used
+here are taken from that project's source code and Kaitai Struct specs.

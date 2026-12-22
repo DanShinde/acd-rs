@@ -1,0 +1,79 @@
+//! Checks against the sample projects in hutcheb/acd's `resources/` folder.
+//! They are not committed here: point `ACD_SAMPLES` at that folder to run
+//! these, e.g. `ACD_SAMPLES=../acd/resources cargo test`. Without it the tests
+//! pass without checking anything.
+
+use std::path::PathBuf;
+
+use acd::{Archive, Dat};
+
+fn sample(name: &str) -> Option<PathBuf> {
+    let dir = std::env::var_os("ACD_SAMPLES")?;
+    let path = PathBuf::from(dir).join(name);
+    path.exists().then_some(path)
+}
+
+/// Record counts per database, as hutcheb/acd's Kaitai reader reports them.
+const COUNTS: &[(&str, [(&str, usize); 4])] = &[
+    (
+        "CuteLogix.ACD",
+        [
+            ("Comps.Dat", 7297),
+            ("SbRegion.Dat", 136),
+            ("Comments.Dat", 338),
+            ("Nameless.Dat", 189),
+        ],
+    ),
+    (
+        "ACDTestsWithAOI.ACD",
+        [
+            ("Comps.Dat", 13389),
+            ("SbRegion.Dat", 21),
+            ("Comments.Dat", 1688),
+            ("Nameless.Dat", 221),
+        ],
+    ),
+    (
+        "ACDTestsEmptyRedundant.ACD",
+        [
+            ("Comps.Dat", 13289),
+            ("SbRegion.Dat", 3),
+            ("Comments.Dat", 1652),
+            ("Nameless.Dat", 18),
+        ],
+    ),
+];
+
+#[test]
+fn record_counts_match_the_python_reader() {
+    for (file, dbs) in COUNTS {
+        let Some(path) = sample(file) else { continue };
+        let archive = Archive::open(&path).unwrap();
+        for (db, want) in dbs {
+            let bytes = archive.file(db).unwrap();
+            let dat = Dat::parse(&bytes).unwrap();
+            assert_eq!(dat.records.len(), *want, "{file} {db}");
+        }
+    }
+}
+
+#[test]
+fn every_sample_lists_its_databases() {
+    let Some(dir) = std::env::var_os("ACD_SAMPLES") else {
+        return;
+    };
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if !path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("acd"))
+        {
+            continue;
+        }
+        let archive = Archive::open(&path).unwrap();
+        for db in ["Comps.Dat", "SbRegion.Dat", "Comments.Dat", "Nameless.Dat"] {
+            let bytes = archive.file(db).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+            Dat::parse(&bytes).unwrap_or_else(|e| panic!("{path:?} {db}: {e}"));
+        }
+    }
+}
